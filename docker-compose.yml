@@ -1,0 +1,43 @@
+name: haro_world_vercel
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      additional_contexts:
+        haro: ${HARO_REPO:-../haro}
+    environment:
+      HARO_SIDECAR_GRPC_ADDR: localhost:50051
+      HARO_CONFIG_ROOT: /config
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4317
+    ports:
+      - "${HARO_EXT_PORT:-8080}:8080"
+      - "${HARO_DEBUG_PORT:-9090}:9090"
+      - "${HARO_OTLP_PORT:-4317}:4317"
+      - "${HARO_APP_PORT:-3000}:3000"
+    volumes:
+      - ./configs:/config:ro
+
+  mock-sidecar:
+    build:
+      context: ${HARO_REPO:-../haro}
+      dockerfile: cmd/mock-sidecar/Dockerfile
+    network_mode: service:app
+    depends_on:
+      app:
+        condition: service_started
+    command:
+      - "--config_dir=/config"
+      - "--otlp_port=4317"
+      - "--debug_port=9090"
+      - "--grpc_port=50051"
+      - "--external_port=8080"
+      - "--app_grpc_port=3000"
+    volumes:
+      - ./configs:/config:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:9090/healthz"]
+      interval: 1s
+      timeout: 1s
+      retries: 30
