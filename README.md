@@ -17,10 +17,27 @@ pnpm dev
 The form posts to `/api/echo` and echoes the request body back. No external
 calls.
 
-## What this sample becomes
+## HARO is layered in via `@haro/sdk`
 
-After the next two commits this is "the OSS adoption path for a Next.js
-Vercel app to reach Meta Glue infra without fbcode access". The
+This commit adds `@haro/sdk` as a dependency and wires HARO into the
+existing `/api/echo` route handler. The handler now reads a greeting from
+Configerator and uses it to prefix the echo response. Crucially the
+handler doesn't know which transport is used — gRPC localhost (when running
+in compose / K8s / fbinfra) or HTTPS to a remote sidecar's
+`--vercel_ingress_port` (when running on Vercel). Transport is
+auto-selected from env at construction time in `app/lib/haro.ts`.
+
+### Env
+
+Copy `.env.example` to `.env.local` and uncomment the appropriate pair for
+your environment. The defaults assume a co-located sidecar at
+`localhost:50051`.
+
+### What this sample becomes
+
+The next commit adds a Dockerfile + docker compose stack so the same
+source tree also deploys with the standard HARO sidecar in fbinfra / K8s /
+CoreWeave. The
 [third-party deployment design doc](https://github.com/metainternal/haro/blob/main/docs/design/2026-05-21-haro-third-party-cloud-deployment.md)
 §3.3 and §3B.7 are the canonical framing.
 
